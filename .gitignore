@@ -9,3 +9,7 @@
 
 # templates
 email_preview.html
+
+# python
+__pycache__/
+.pytest_cache/

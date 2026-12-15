@@ -3,3 +3,7 @@ fly.toml
 __pycache__/
 .envrc
 .venv/
+tests/
+pytest.ini
+requirements-dev.txt
+.pytest_cache/

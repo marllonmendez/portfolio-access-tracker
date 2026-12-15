@@ -77,9 +77,10 @@ def is_rate_limited(ip, max_requests=10, window_seconds=60):
         return False
     key = f"ratelimit:{ip}"
     try:
-        current = redis_client.incr(key)
-        if current == 1:
-            redis_client.expire(key, window_seconds)
+        pipe = redis_client.pipeline()
+        pipe.incr(key)
+        pipe.expire(key, window_seconds, nx=True)
+        current = pipe.execute()[0]
         return current > max_requests
     except Exception:
         return False
@@ -122,11 +123,14 @@ def register_visit_in_redis():
         logging.warning(f"Acesso bloqueado: Origem não autorizada ({origin})")
         return False, 403
 
-    if TRACK_TOKEN:
-        auth_token = request.headers.get('X-Track-Token')
-        if auth_token != TRACK_TOKEN:
-            logging.warning("Acesso bloqueado: Token de rastreamento inválido.")
-            return False, 401
+    if not TRACK_TOKEN:
+        logging.error("TRACK_TOKEN não definida: rastreamento desabilitado.")
+        return False, 503
+
+    auth_token = request.headers.get('X-Track-Token') or ''
+    if not hmac.compare_digest(auth_token.encode('utf-8'), TRACK_TOKEN.encode('utf-8')):
+        logging.warning("Acesso bloqueado: Token de rastreamento inválido.")
+        return False, 401
 
     user_agent_string = request.headers.get('User-Agent')
     if not user_agent_string or identificar_bot(user_agent_string):
@@ -200,9 +204,13 @@ def track_visit():
 
 @app.route('/send-report', methods=['POST'])
 def trigger_send_report():
-    auth_header = request.headers.get('Authorization')
+    if not CRON_SECRET:
+        logging.error("CRON_SECRET não definida: envio de relatório desabilitado.")
+        return jsonify({"message": "Serviço indisponível"}), 503
+
+    auth_header = request.headers.get('Authorization') or ''
     expected_token = f"Bearer {CRON_SECRET}"
-    if CRON_SECRET and (not auth_header or not hmac.compare_digest(auth_header.encode('utf-8'), expected_token.encode('utf-8'))):
+    if not hmac.compare_digest(auth_header.encode('utf-8'), expected_token.encode('utf-8')):
         return jsonify({"message": "Não Autorizado"}), 401
     response_data, status_code = process_report_request()
     return jsonify(response_data), status_code

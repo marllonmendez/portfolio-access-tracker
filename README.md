@@ -263,3 +263,13 @@ The system operates exclusively with aggregated counters, without any form of en
 IP addresses are used **solely for rate limiting**, stored in Redis keys with a 60-second TTL, and are never associated with any browsing data.
 
 By not handling personally identifiable data, the project is inherently compliant with **LGPD** guidelines.
+
+## Testes
+
+Os testes usam `pytest` e `fakeredis`; não acessam Redis, Resend nem variáveis do `.env` reais.
+
+```sh
+python -m venv .venv
+.venv/Scripts/pip install -r requirements-dev.txt   # Linux/macOS: .venv/bin/pip
+.venv/Scripts/python -m pytest
+```
