@@ -1,5 +1,6 @@
 name: Send Report
 on:
+  workflow_dispatch:
   schedule:
     - cron: "00 03 * * *"
 
